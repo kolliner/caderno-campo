@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Caderno de campo</title>
+<style>*{box-sizing:border-box}body{margin:0;display:grid;min-height:100svh;place-items:center;background:#f5f3eb;color:#193f3b;font:16px system-ui}main{width:min(85vw,380px);border-top:2px solid;padding-top:20px}small{font:12px monospace;letter-spacing:.15em}h1{font:normal 40px Georgia;margin:42px 0 30px}input,button{font:inherit;width:100%;padding:14px;border:1px solid #63807a;margin:9px 0;background:transparent;color:inherit;border-radius:3px}button{background:#194844;color:white;cursor:pointer}p{min-height:3em;font-size:14px}</style>
+<main><small>ATLAS &nbsp; / &nbsp; ACESSO RESTRITO</small><h1>Caderno de campo</h1><form><label>Senha de acesso<input type=password required autocomplete=current-password></label><button>Abrir atlas →</button><p role=status></p></form></main>
+<script>
+document.querySelector('form').onsubmit=async e=>{
+e.preventDefault();let t=document.querySelector('p'),btn=document.querySelector('button'),input=document.querySelector('input');
+btn.disabled=true;t.textContent='Abrindo o acervo…';
+try{
+if(!window.DecompressionStream||!crypto.subtle)throw Error('Use uma versão atual do Chrome, Firefox ou Safari.');
+let r=await fetch('acervo.bin');if(!r.ok)throw Error();
+let b=new Uint8Array(await r.arrayBuffer());
+let key=await crypto.subtle.importKey('raw',new TextEncoder().encode(input.value.trim()),'PBKDF2',false,['deriveKey']);
+let aes=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:600000},key,{name:'AES-GCM',length:256},false,['decrypt']);
+let data=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},aes,b.slice(28));
+let html=await new Response(new Response(data).body.pipeThrough(new DecompressionStream('gzip'))).text();
+input.value='';document.open();document.write(html);document.close()
+}catch(err){btn.disabled=false;t.textContent=err.name==='OperationError'?'Senha incorreta ou acervo danificado.':err.message.startsWith('Use ')?err.message:'Falha ao abrir o acervo. Confira a conexão e tente de novo.';input.select()}}
+</script></html>
